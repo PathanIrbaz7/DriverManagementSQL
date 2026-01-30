@@ -1,0 +1,249 @@
+{
+	"info": {
+		"_postman_id": "driver-management-api",
+		"name": "Driver Management API",
+		"description": "API collection for Driver Management System with MySQL",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Add Driver",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"name\": \"John Doe\",\n  \"phone\": \"9876543210\",\n  \"licenseNumber\": \"DL123456\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/AddDriver",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"AddDriver"
+					]
+				},
+				"description": "Add a new driver to the system"
+			},
+			"response": []
+		},
+		{
+			"name": "2. Get Driver by Name",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3000/DriverByName/John Doe",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"DriverByName",
+						"John Doe"
+					]
+				},
+				"description": "Get driver details by name"
+			},
+			"response": []
+		},
+		{
+			"name": "3. Get Multiple Drivers by Name",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"names\": [\"John Doe\", \"Test Driver\"]\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/MultipleByName",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"MultipleByName"
+					]
+				},
+				"description": "Get multiple drivers by their names"
+			},
+			"response": []
+		},
+		{
+			"name": "4. Check Balance (Get Driver Balance)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3000/Balance/9876543210",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"Balance",
+						"9876543210"
+					]
+				},
+				"description": "Check driver balance by phone number"
+			},
+			"response": []
+		},
+		{
+			"name": "5. Pay Balance - Full",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"paymentAmount\": 500,\n  \"paymentType\": \"full\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/PayBalance/9876543210",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"PayBalance",
+						"9876543210"
+					]
+				},
+				"description": "Pay the full balance for a driver"
+			},
+			"response": []
+		},
+		{
+			"name": "6. Pay Balance - Partial",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"paymentAmount\": 200,\n  \"paymentType\": \"partial\"\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/PayBalance/9876543210",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"PayBalance",
+						"9876543210"
+					]
+				},
+				"description": "Pay a partial amount of the balance"
+			},
+			"response": []
+		},
+		{
+			"name": "7. Subscribe - 500",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"phone\": \"9876543210\",\n  \"subscriptionAmount\": 500\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/Subscribe",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"Subscribe"
+					]
+				},
+				"description": "Subscribe with ₹500 plan"
+			},
+			"response": []
+		},
+		{
+			"name": "8. Subscribe - 1000",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"phone\": \"9876543210\",\n  \"subscriptionAmount\": 1000\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/Subscribe",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"Subscribe"
+					]
+				},
+				"description": "Subscribe with ₹1000 plan"
+			},
+			"response": []
+		},
+		{
+			"name": "9. Get Transaction History",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3000/TransactionHistory/9876543210",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"TransactionHistory",
+						"9876543210"
+					]
+				},
+				"description": "Get transaction history for a driver by phone number"
+			},
+			"response": []
+		}
+	]
+}

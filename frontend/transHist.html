@@ -19,7 +19,7 @@
                         transactions.forEach(transaction => {
                             transactionHtml += `
                                 <li>
-                                    <strong>Type:</strong> ${transaction.transactionType} <br>
+                                    <strong>Type:</strong> ${transaction.transaction_type} <br>
                                     <strong>Amount:</strong> ₹${transaction.amount} <br>
                                     <strong>Date:</strong> ${new Date(transaction.timestamp).toLocaleString()}
                                 </li><hr>`;

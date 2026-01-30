@@ -1,6 +1,6 @@
 const express = require('express');
 const cors = require('cors'); // Import the cors package
-const { MongoClient } = require('mongodb');
+const mysql = require('mysql2/promise');
 const dbConfig = require('./atlas_url');
 const generateInvoice = require('./Proformainvoice');
 const path = require('path');//html
@@ -13,23 +13,23 @@ app.use(express.json()); // to use the request body as JSON
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 // Update CORS for React dev server:
-//app.use(cors({
-//  origin: 'http://localhost:3001' // React dev server
-//}));
+/*app.use(cors({
+  origin: 'http://localhost:3001' // React dev server
+}));*/
 
 
-let client;
-let db;
+let pool;
 let isConnected = false;
 
-// Connect to MongoDB
-MongoClient.connect(dbConfig.url)
-  .then(clientInstance => {
-    client = clientInstance;
-    db = client.db(dbConfig.dbName);
-    console.log('Connected to database:', dbConfig.dbName);
-    console.log('Using collection:', dbConfig.collectionName);
+// Create MySQL connection pool
+pool = mysql.createPool(dbConfig);
+
+// Test MySQL connection
+pool.getConnection()
+  .then(connection => {
+    console.log('Connected to MySQL database:', dbConfig.database);
     isConnected = true;
+    connection.release();
   })
   .then(() => {
     // Start the server
@@ -43,7 +43,7 @@ MongoClient.connect(dbConfig.url)
     });
   })
   .catch(err => {
-    console.error('Error connecting to MongoDB:', err);
+    console.error('Error connecting to MySQL:', err);
   });
 
   // Serve the HTML file
@@ -66,10 +66,14 @@ app.post("/AddDriver", async (request, response) => {
   };
 
   try {
-    const collection = db.collection(dbConfig.collectionName);
-    const existingDriver = await collection.findOne({ phone: driver.phone });
-    if (existingDriver) {
-      response.json({ message: 'Driver details already exist', driver: existingDriver });
+    // Check if driver already exists
+    const [existingDriver] = await pool.query(
+      'SELECT * FROM drivers WHERE phone = ?',
+      [driver.phone]
+    );
+    
+    if (existingDriver.length > 0) {
+      response.json({ message: 'Driver details already exist', driver: existingDriver[0] });
     } else {
       const Reg=/^[789]\d{9}$/;
       const checknum= Reg.test(driver.phone);//india
@@ -84,7 +88,10 @@ app.post("/AddDriver", async (request, response) => {
         return; //prevent the server from shutting down
       }
   
-      const result = await collection.insertOne(driver);
+      await pool.query(
+        'INSERT INTO drivers (name, phone, licenseNumber, balance) VALUES (?, ?, ?, ?)',
+        [driver.name, driver.phone, driver.licenseNumber, driver.balance]
+      );
       response.json({ message: 'Driver details added successfully' });
     }
   } catch (err) {
@@ -108,8 +115,11 @@ app.get("/DriverByName/:name", async (request, response) => {
   }
 
   try {
-    const collection = db.collection(dbConfig.collectionName);
-    const drivers = await collection.find({ name: name }).toArray();
+    const [drivers] = await pool.query(
+      'SELECT * FROM drivers WHERE name = ?',
+      [name]
+    );
+    
     if (drivers.length > 0) {
       response.json({ message: 'Driver details found', drivers: drivers });
     } else {
@@ -138,9 +148,12 @@ app.post("/MultipleByName", async (request, response) => {
   }
 
   try {
-    const collection = db.collection(dbConfig.collectionName);
-    const regex = new RegExp(names.join('|'), 'i'); // create a regex pattern from the names array
-    const drivers = await collection.find({ name: { $regex: regex } }).toArray();
+    const placeholders = names.map(() => '?').join(',');
+    const [drivers] = await pool.query(
+      `SELECT * FROM drivers WHERE name IN (${placeholders})`,
+      names
+    );
+    
     if (drivers.length > 0) {
       response.json({ message: 'Driver details found', drivers: drivers });
     } else {
@@ -166,9 +179,13 @@ app.get("/Balance/:phone", async (request, response) => {
   }
 
   try {
-    const collection = db.collection(dbConfig.collectionName);
-    const driver = await collection.findOne({ phone: phone });
-    if (driver) {
+    const [drivers] = await pool.query(
+      'SELECT * FROM drivers WHERE phone = ?',
+      [phone]
+    );
+    
+    if (drivers.length > 0) {
+      const driver = drivers[0];
       if (driver.balance > 3000){
         response.json({ message: 'Pay immediately! Your balance is ' + driver.balance });
       }
@@ -210,26 +227,36 @@ app.post("/PayBalance/:phone", async (request, response) => {
   }
 
   try {
-    const collection = db.collection(dbConfig.collectionName);
-    const driver = await collection.findOne({ phone: phone });
-    if (driver) {
+    const [drivers] = await pool.query(
+      'SELECT * FROM drivers WHERE phone = ?',
+      [phone]
+    );
+    
+    if (drivers.length > 0) {
+      const driver = drivers[0];
       if (paymentType === 'full') {
         // Pay full balance
         const newBalance = 0;
-        await collection.updateOne({ phone: phone }, { $set: { balance: newBalance } });
-        await saveTransactionHistory(phone, "payment", driver.balance);
+        await pool.query(
+          'UPDATE drivers SET balance = ? WHERE phone = ?',
+          [newBalance, phone]
+        );
+        await saveTransactionHistory(phone, "payment", parseFloat(driver.balance));
         response.json({ message: 'Balance paid in full' });
       } else if (paymentType === 'partial') {
         // Pay partial balance
-        const newBalance = driver.balance - paymentAmount;
+        const newBalance = parseFloat(driver.balance) - parseFloat(paymentAmount);
         if (newBalance < 0) {
           response.status(400).json({ error: 'Payment amount exceeds balance' });
           return;
         }
-        await collection.updateOne({ phone: phone }, { $set: { balance: newBalance } });
-        await saveTransactionHistory(phone, "payment", paymentAmount);
+        await pool.query(
+          'UPDATE drivers SET balance = ? WHERE phone = ?',
+          [newBalance, phone]
+        );
+        await saveTransactionHistory(phone, "payment", parseFloat(paymentAmount));
         //
-        generateInvoice(driver, "Balance Payed", paymentAmount, new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
+        generateInvoice(driver, "Balance Payed", parseFloat(paymentAmount), new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
         response.json({ message: 'Partial payment successful',newBalance: newBalance });
       }
     } else {
@@ -243,20 +270,21 @@ app.post("/PayBalance/:phone", async (request, response) => {
 //save transaction history
 async function saveTransactionHistory(phoneNumber, transactionType, amount) {
   try {
-    const collection = db.collection(dbConfig.collectionName);
-    const driver = await collection.findOne({ phone: phoneNumber });
-    if (driver) {
-      const transactionHistoryCollection = db.collection(dbConfig.collectionName2);
-      const transactionHistory = {
-        driverId: driver._id,
-        transactionType,
-        amount,
-        timestamp: new Date()
-      };
-      if (transactionType === 'subscription') {
-        transactionHistory.expireAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // expire in 30 days
-      }
-      await transactionHistoryCollection.insertOne(transactionHistory);
+    const [drivers] = await pool.query(
+      'SELECT * FROM drivers WHERE phone = ?',
+      [phoneNumber]
+    );
+    
+    if (drivers.length > 0) {
+      const driver = drivers[0];
+      const expireAt = transactionType === 'subscription' 
+        ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) 
+        : null;
+      
+      await pool.query(
+        'INSERT INTO transaction_history (driver_id, transaction_type, amount, expire_at) VALUES (?, ?, ?, ?)',
+        [driver.id, transactionType, amount, expireAt]
+      );
     } else {
       console.log('Error: Driver not found');
     }
@@ -277,20 +305,27 @@ app.post("/Subscribe", async (request, response) => {
   }
 
   try {
-    const collection = db.collection('drivers');
-    const driver = await collection.findOne({ phone: phone });
+    const [drivers] = await pool.query(
+      'SELECT * FROM drivers WHERE phone = ?',
+      [phone]
+    );
 
-    if (!driver) {
+    if (drivers.length === 0) {
       return response.status(404).json({ error: 'Driver not found' });
     }
+
+    const driver = drivers[0];
 
     // Check if the existing balance exceeds the limit
     if (driver.balance >= 3000) {
       return response.status(400).json({ error: 'Cant Subscribe, Balance already exceeds 3000' });
     }
 
-    const newBalance = driver.balance + subscriptionAmount;
-    await collection.updateOne({ phone: phone }, { $set: { balance: newBalance } });
+    const newBalance = parseFloat(driver.balance) + parseFloat(subscriptionAmount);
+    await pool.query(
+      'UPDATE drivers SET balance = ? WHERE phone = ?',
+      [newBalance, phone]
+    );
 
     // Save transaction history
     await saveTransactionHistory(phone, "subscription", subscriptionAmount);
@@ -320,20 +355,26 @@ app.get("/TransactionHistory/:phone", async (request, response) => {
   }
 
   try {
-    const collection1 = db.collection(dbConfig.collectionName);
     console.log(`Searching for driver with phone: ${phone}`);
-    const driver = await collection1.findOne({ phone: phone });
+    const [drivers] = await pool.query(
+      'SELECT * FROM drivers WHERE phone = ?',
+      [phone]
+    );
 
-    if (!driver) {
+    if (drivers.length === 0) {
       console.log(`Driver not found for phone: ${phone}`);
       response.status(404).json({ error: 'Driver not found' });
       return;
     }
 
-    const driverId = driver._id;
+    const driver = drivers[0];
+    const driverId = driver.id;
     console.log(`Driver found with ID: ${driverId}`);
-    const collection2 = db.collection(dbConfig.collectionName2);
-    const transactions = await collection2.find({ driverId: driverId }).toArray();
+    
+    const [transactions] = await pool.query(
+      'SELECT * FROM transaction_history WHERE driver_id = ?',
+      [driverId]
+    );
 
     if (transactions.length > 0) {
       response.json({ message: 'Transaction history found', transactions: transactions });

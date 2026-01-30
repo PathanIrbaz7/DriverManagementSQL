@@ -1,6 +1,10 @@
 module.exports = {
-  url: 'mongodb+srv://myAtlasDBUser:admin@driverdetails.apcoi.mongodb.net/?retryWrites=true&w=majority&appName=DriverDetails',
-  dbName: 'DriverDetails',
-  collectionName: 'drivers',
-  collectionName2: 'transactionHistory'
+  host: 'localhost',
+  port: 3306,
+  user: 'root',
+  password: 'admin', // Update with your MySQL password
+  database: 'DriverDetails',
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
 };
